@@ -1,76 +1,82 @@
+**English** | [Русский](README.ru.md)
+
 # vfdstat
 
-Демон на C, который показывает статус Linux-сервера на VFD-дисплее
-[io_node](#протокол) (Futaba 8-MD-06INKM: 8 знакомест 5×7, 40×7 пикселей) по TCP.
+A C daemon that shows the status of a Linux server on the
+[io_node](https://github.com/Kensi-XM/io_node) VFD display
+(Futaba 8-MD-06INKM: 8 cells of 5×7, 40×7 pixels) over TCP.
 
-Без зависимостей: только libc. Данные берёт напрямую из `/proc`, `statvfs`, cgroup,
-Docker API и Bluetooth (HCI monitor), внешние программы не запускает. ~1.5 МБ RAM, <1% CPU
-на Amlogic S905X.
+No dependencies besides libc. Data comes straight from `/proc`, `statvfs`, cgroups,
+the Docker API and Bluetooth (HCI monitor); no external programs are started.
+About 1.5 MB RAM and under 1% CPU on an Amlogic S905X.
 
-## Экраны
+## Screens
 
-Карусель, каждый экран несколько секунд. Иконки, графики и шкалы рисуются картинкой (`F`),
-текст выводит сам узел (`TP`) поверх неё.
+A carousel, a few seconds per screen. Icons, sparklines and gauges are drawn as a bitmap (`F`),
+and the node draws text on top of it (`TP`).
 
-| Экран | Пример |
+| Screen | Example |
 |---|---|
-| `clock` | `15:48:07` или ` 3:48 PM` |
+| `clock` | `15:48:07` or ` 3:48 PM` |
 | `date` | `SA 28.11` |
-| `air_temp`, `humidity`, `co2`, `pm` | значок дома `20.4°C`, капля `47%` + график, `CO2  605` + шкала, `PM2.5  2` / `PM10  2` |
-| `cpu`, `temp`, `ram` | иконка + `12%` / `42°C` + график за минуту |
-| `rx`, `tx` | стрелка + `1.2M` + график |
-| `disks` | `SD  77%` + вертикальная шкала, по экрану на диск |
-| `falcon` | ✓/✗ `FALCON`, затем `FAL 194M` |
+| `air_temp`, `humidity`, `co2`, `pm` | house icon `20.4°C`, drop `47%` + graph, `CO2  605` + gauge, `PM2.5  2` / `PM10  2` |
+| `cpu`, `temp`, `ram` | icon + `12%` / `42°C` + one-minute graph |
+| `rx`, `tx` | arrow + `1.2M` + graph |
+| `disks` | `SD  77%` + vertical gauge, one screen per disk |
+| `falcon` | ✓/✗ `FALCON`, then `FAL 194M` |
 | `docker` | `DOCK 5/5` |
 | `uptime` | `3d 17h` |
-| `wifi` | полоски сигнала + `-62dBm` |
+| `wifi` | signal bars + `-62dBm` |
 
-Тревоги (мигающий `!` между экранами): Falcon не отвечает, не все контейнеры запущены,
-перегрев, мало места, мало памяти, CO2 и PM2.5 выше порога.
+Alerts (a blinking `!` between screens): Falcon not answering, containers not running,
+overheating, low disk space, low memory, CO2 or PM2.5 above the threshold.
 
-Данные о воздухе берутся из рекламных BLE-пакетов датчика Qingping (UUID 0xFDCD).
-Демон только слушает канал HCI monitor (как `btmon`) и ничего не отправляет адаптеру.
-Пакеты приходят, пока кто-то другой (здесь Falcon) сканирует через BlueZ.
+Air data comes from the BLE advertisements of a Qingping sensor (UUID 0xFDCD).
+The daemon only listens on the HCI monitor channel (like `btmon`) and sends nothing
+to the adapter, so packets arrive while another program (here Falcon) scans through BlueZ.
 
-## Сборка и установка
+`falcon` is the author's home dashboard; drop it from `screens` if you don't run it.
+
+## Build and install
 
 ```sh
 make
-sudo make install          # /usr/local/bin, /etc/vfdstat.conf (если его ещё нет), systemd unit
+sudo make install          # /usr/local/bin, /etc/vfdstat.conf (if missing), systemd unit
 sudo systemctl enable --now vfdstat
 ```
 
-Обновление на сервере, где репозиторий склонирован в `/opt/vfdstat/src`:
-`sudo vfdstat-update` подтягивает новые коммиты, собирает, устанавливает и перезапускает
-сервис (`-f` пересобирает без новых коммитов). Конфиг `/etc/vfdstat.conf` при этом не трогается.
+Updating a server where the repository is cloned to `/opt/vfdstat/src`:
+`sudo vfdstat-update` pulls new commits, builds, installs and restarts the service
+(`-f` rebuilds without new commits). `/etc/vfdstat.conf` is left untouched.
 
-Проверить без дисплея: `vfdstat --preview /etc/vfdstat.conf` выводит все экраны ASCII-картинкой.
+Without a display: `vfdstat --preview /etc/vfdstat.conf` prints every screen as ASCII art.
 
-Сервис работает под `DynamicUser` с группой `docker` (счётчик контейнеров) и `CAP_NET_RAW`
-(Bluetooth); root ему не нужен.
+The service runs as a `DynamicUser` with the `docker` group (container count) and
+`CAP_NET_RAW` (Bluetooth); it does not need root.
 
-## Настройка
+## Configuration
 
-Всё в `/etc/vfdstat.conf`, после правки нужен `systemctl restart vfdstat`. Основное:
+Everything is in `/etc/vfdstat.conf`; run `systemctl restart vfdstat` after editing. The main keys:
 
 ```ini
-host = 192.168.2.94          # узел io_node
+host = 192.168.1.50          # io_node address
 screens = clock,date,air,cpu,temp,ram,rx,tx,disks,falcon,docker,uptime,wifi
-clock = 24                   # или 12
+clock = 24                   # or 12
 bright = 160                 # 0..255
-night_from = 23              # ночью: night_mode = off (накал выключен) или dim (bright_night)
+night_from = 23              # at night: night_mode = off (filament off) or dim (bright_night)
 night_to = 7
 night_mode = off
-off = mon-fri 06:00-16:00    # полностью выключать в эти окна; строк может быть несколько
-disk = /:SD                  # путь:метка, метка до 3 символов
-air_mac = CC:B5:D1:31:8E:78  # или any
+off = mon-fri 06:00-16:00    # fully off in these windows; add as many lines as needed
+disk = /:SD                  # path:LABEL, label up to 3 characters
+air_mac = any                # or the sensor MAC, AA:BB:CC:DD:EE:FF
 ```
 
-Все параметры с комментариями есть в [vfdstat.conf](vfdstat.conf).
+All keys with comments are in [vfdstat.conf](vfdstat.conf).
 
-## Протокол
+## Protocol
 
-Узел принимает текстовые команды по TCP-порту 3333, по одной строке на команду:
-`T`, `TP`, `F <70 hex>`, `B`, `PWR`, `PING`. На каждую команду приходит ответ `OK` или `ERR`.
-Асинхронные события приходят строками `E ...`. Демон переподключается сам, а после
-`E sys boot` заново отправляет всё состояние.
+The node takes text commands on TCP port 3333, one line per command:
+`T`, `TP`, `F <70 hex>`, `B`, `PWR`, `PING`. Every command gets an `OK` or `ERR` reply,
+and asynchronous events arrive as `E ...` lines. The daemon reconnects by itself and
+resends the whole state after `E sys boot`. Full description:
+[io_node protocol](https://github.com/Kensi-XM/io_node/blob/main/docs/PROTOCOL.md).
