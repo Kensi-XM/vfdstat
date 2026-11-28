@@ -1,0 +1,22 @@
+#!/bin/sh
+# Pull the latest vfdstat from GitHub, rebuild, install and restart the service.
+#   vfdstat-update      update only if there are new commits
+#   vfdstat-update -f   rebuild and restart even if nothing changed
+set -e
+cd "${VFDSTAT_SRC:-/opt/vfdstat/src}"
+
+old=$(git rev-parse HEAD)
+git pull --ff-only -q
+new=$(git rev-parse HEAD)
+
+if [ "$old" = "$new" ] && [ "$1" != "-f" ]; then
+    echo "up to date: $(git log -1 --format='%h %s')"
+    exit 0
+fi
+[ "$old" != "$new" ] && git log --oneline "$old..$new"
+
+make -s
+make -s install
+systemctl restart vfdstat
+sleep 2
+echo "vfdstat: $(systemctl is-active vfdstat), $(git log -1 --format='%h %s')"

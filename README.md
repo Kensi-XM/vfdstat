@@ -40,6 +40,10 @@ sudo make install          # /usr/local/bin, /etc/vfdstat.conf (если его 
 sudo systemctl enable --now vfdstat
 ```
 
+Обновление на сервере, где репозиторий склонирован в `/opt/vfdstat/src`:
+`sudo vfdstat-update` подтягивает новые коммиты, собирает, устанавливает и перезапускает
+сервис (`-f` пересобирает без новых коммитов). Конфиг `/etc/vfdstat.conf` при этом не трогается.
+
 Проверить без дисплея: `vfdstat --preview /etc/vfdstat.conf` выводит все экраны ASCII-картинкой.
 
 Сервис работает под `DynamicUser` с группой `docker` (счётчик контейнеров) и `CAP_NET_RAW`
