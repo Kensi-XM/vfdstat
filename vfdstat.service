@@ -1,0 +1,24 @@
+[Unit]
+Description=VFD status carousel for io_node
+After=network-online.target docker.service falcon.service
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/vfdstat /etc/vfdstat.conf
+Restart=always
+RestartSec=5
+DynamicUser=yes
+# read-only access to the Docker API for the container count
+SupplementaryGroups=docker
+# passive read of BLE advertisements (HCI monitor channel, like btmon)
+AmbientCapabilities=CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_RAW
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+MemoryMax=16M
+Nice=10
+
+[Install]
+WantedBy=multi-user.target
